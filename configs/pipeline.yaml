@@ -1,0 +1,60 @@
+# VirtualFed v2 — single source of truth for every run.
+# Each run copies this file into data/runs/<run_id>/config.yaml (frozen).
+
+run:
+  seed: 42
+  seeds_robustness: [7, 13, 42, 99, 123]   # speaker-order randomization across seeds
+  run_id: null                             # set at runtime: YYYYMMDD-HHMM-<slug>
+
+models:
+  simulation_primary:
+    provider: ollama
+    model: qwen2.5:7b-instruct    # PINNED 2026-07-11
+    model_digest: "845dbda0ea48"  # ollama image digest at pin time
+    training_cutoff: 2023-12-01   # conservative later bound, see provenance below
+    training_cutoff_provenance: >
+      Claimed cutoff: October 2023 (community-documented for the Qwen2.5 family; the
+      technical report arXiv:2412.15115 states no explicit cutoff; model release
+      2024-09-19 is the hard upper bound). Empirical bracket via temporal-knowledge
+      probe (scripts/probe_cutoff.py; artifacts data/runs/20260711-smoke/
+      probe_cutoff.jsonl and probe_cutoff_forced.jsonl): the model correctly recalls
+      events through Nov 2023 (e.g., OpenAI board firing) and fails or hallucinates
+      every probed event from Dec 2023 onward, while repeatedly self-reporting an
+      "October 2023" cutoff. One 2024-09 keyword hit (Fed 50bp cut) was inspected and
+      judged a forced-guess coin flip (25-vs-50bp answer space, response disclaims
+      knowledge). Conservative later bound adopted: 2023-12-01.
+    clean_holdout_rule: "meeting_date >= 2023-12-12"   # T2 window: Dec-2023 FOMC meeting onward
+    temperature: 0.2
+  simulation_frontier:            # robustness tier
+    - {provider: anthropic, model: claude-sonnet-latest}
+    - {provider: openai_codex_mcp, model: gpt-5-codex}
+  extraction_synthesis: {provider: anthropic, model: claude-sonnet-latest}
+  coder_primary:       {provider: anthropic, model: claude-sonnet-latest}
+  coder_second:        {provider: openai_codex_mcp}     # via `codex mcp-server`
+  judge:               {provider: anthropic, model: claude-opus-latest}
+  stance_chrono:       {model: chronogpt, source: "arXiv:2502.21206"}   # T7
+
+date_gates:
+  speech_window_days: 180
+  gate_field: publication_date    # NOT event_date — two-layer gate, see PLAN.md WS1
+  sep_rule: "sep_date < meeting_date"
+  strict: true                    # undated documents excluded from as-of dossiers
+
+extraction:
+  n_policymakers: 73
+  budget: {searches: 25, inspections: 20}
+  archive_dir: data/archive
+  no_wiki_subsample: 15           # robustness variant size
+  dossier_set: dossiers-v2        # frozen git tag; 74 dual-coded members = every directive-voter in the roster (100% voter coverage). Full-panel intercoder agreement 86% claim / 94% field. The 22 roster participants without a dossier are all nonvoting FVPs/alternates (0 directive votes) and need no persona (M2/MPU is voter-only).
+
+evaluation:
+  primary_metrics: [dissent_f1, dissent_precision, dissent_recall, pr_auc, balanced_accuracy, brier]
+  forbidden_headline_metrics: [raw_accuracy]     # 95.5% always-YES base rate
+  baselines: [always_yes, climatological_base_rate, logistic_stance_macro, member_fixed_effects] # non-LLM baselines mandatory in every table; member_fixed_effects = persistence guard (LLM must beat individual autocorrelation)
+  dissent_base_rate: 0.045
+
+paths:
+  raw: data/raw
+  dossiers: data/dossiers
+  runs: data/runs
+  forward_runs: data/runs/forward

@@ -1,0 +1,68 @@
+# Policymaker extraction codebook — VirtualFed v2
+# Schema for the coding stage: dossier -> structured claims.
+# Core claim schema follows Zhu et al. (2026): entity/role/organization/start_date/end_date/status,
+# extended with FOMC-specific persona fields.
+# EVERY claim must carry: source_url, archive_path, publication_date, retrieval_date, confidence.
+
+claim_common_fields:
+  claim_id: string            # stable hash
+  person_id: string           # canonical voter id (73 canonical voters)
+  source_url: url
+  archive_path: path          # data/archive/... snapshot
+  publication_date: date      # date the SOURCE was published (drives the date gate)
+  event_date: date            # date the described event occurred
+  retrieval_date: date
+  post_hoc: bool              # true if publication_date > event_date era and no contemporaneous source found
+  confidence: enum [verified, uncertain, contradicted]   # LLM-judge output; only 'verified' enters CGT
+  coder: enum [claude, codex, human]
+
+sections:
+
+  career_event:               # paper's core schema
+    entity: string            # person name as appears
+    role: string              # position title, standardized
+    organization: string
+    org_type: enum [federal_reserve_board, regional_fed, government, academia, private_finance, private_other, international]
+    start_date: date
+    end_date: date | null
+    status: enum [confirmed, acting, nominated_withdrawn]
+
+  education:
+    institution: string
+    degree: string
+    field: string
+    year: int
+
+  appointment:
+    appointing_president: string
+    president_party: enum [D, R]
+    nomination_date: date
+    confirmation_date: date
+    role: enum [governor, chair, vice_chair, regional_president]
+
+  regional_affiliation:       # Bobrov (2025): regional conditions predict dissent
+    fed_district: int | null  # 1-12, null for governors
+    district_industries: list[string]
+
+  stance_episode:             # dated hawk-dove evidence; replaces single-source speech scoring
+    date: date
+    stance_score: float       # [-1, 1], dove to hawk
+    channel: enum [board_speech, regional_speech, testimony, interview, op_ed, academic_paper]
+    quote: string             # verbatim supporting quote
+    topic: enum [inflation, employment, financial_stability, framework, other]
+
+  dissent_record:
+    meeting_date: date
+    direction: enum [hawkish, dovish]
+    stated_reason: string
+
+  policy_philosophy:
+    rules_vs_discretion: float      # [-1, 1]
+    dual_mandate_weight: float      # [0, 1], 0 = employment-only, 1 = inflation-only
+    financial_stability_emphasis: float
+    evidence_claim_ids: list[string]
+
+  lifetime_experience:        # Malmendier et al. (2021)
+    birth_year: int
+    formative_inflation_exposure: float   # avg inflation experienced ages 18-40
+    crisis_tenures: list[string]          # e.g., "GFC-2008", "COVID-2020"

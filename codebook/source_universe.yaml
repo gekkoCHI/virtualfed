@@ -1,0 +1,45 @@
+# Source universe for policymaker extraction — VirtualFed v2
+# Rule: every retrieved document MUST have a resolvable publication_date and an archived snapshot.
+# Documents whose publication_date >= meeting_date are excluded from that meeting's as-of dossier.
+
+tier1_official:              # authoritative; default trust
+  - name: Fed Board speeches & testimony
+    url: https://www.federalreserve.gov/newsevents/speeches.htm
+  - name: Fed Board bios (current & historical)
+    url: https://www.federalreserve.gov/aboutthefed/bios.htm
+  - name: Regional Fed speeches      # fixes the 41/73 no-speech gap
+    note: all 12 district sites (NY, Boston, Philadelphia, Cleveland, Richmond,
+          Atlanta, Chicago, St. Louis, Minneapolis, Kansas City, Dallas, San Francisco);
+          many maintain president speech archives back to the 1990s
+  - name: FRASER (St. Louis Fed historical archive)
+    url: https://fraser.stlouisfed.org
+    note: historical speeches, statements, bios; strong for pre-2005 material
+  - name: Congressional hearings (govinfo)
+    url: https://www.govinfo.gov
+    note: confirmation hearings + semiannual testimony; Q&A reveals views off-script
+  - name: Federal Register / White House nomination records
+  - name: FOMC minutes, statements, SEP, historical transcripts (5yr lag)
+
+tier2_curated:
+  - name: Wikipedia / Wikidata
+    note: one source among many, never the endpoint; run no-wiki robustness variant
+  - name: University / employer CV pages
+    note: prefer Wayback snapshots contemporaneous with tenure
+  - name: NBER / RePEc / Google Scholar
+    note: publication record -> policy philosophy evidence (many voters are academics)
+
+tier3_press:                 # dated media; corroborate before verified status
+  - WSJ / FT / Reuters / Bloomberg interviews and profiles
+  - regional press coverage of district presidents
+  - TV interview transcripts (CNBC etc.)
+
+retrieval_rules:
+  archive_every_source: true            # WARC/HTML snapshot to data/archive/
+  require_publication_date: true        # else attempt Wayback dating; else mark undated & exclude from as-of dossiers
+  wayback_fallback: true                # for undated or since-edited pages
+  block_domains: [grokipedia.com]       # per Zhu et al. exclusion
+  no_wiki_variant_blocklist: ["*.wikipedia.org", "*.wikidata.org", "*wiki*"]
+  budget_per_person:
+    searches: 25
+    document_inspections: 20
+    est_cost_usd: 0.25
